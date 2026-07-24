@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DSA Tracker</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="auth-panel" id="authPanel">
+    <div class="auth-card">
+      <button class="auth-close" id="closeAuth" type="button" aria-label="Close login">x</button>
+      <div class="auth-logo">DSA-TRACKER</div>
+      <h1>Welcome back</h1>
+      <p>Sign in to keep your progress and linked questions separate from other users.</p>
+      <button class="auth-btn auth-google" id="googleLogin">Continue with Google</button>
+      <p class="auth-error" id="authError"></p>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <div class="app">
+      <div class="app-header">
+        <div>
+          <h1>DSA Practice Tracker</h1>
+          <p>Expand a topic, then a pattern, to see or attach related questions from other platforms.</p>
+          <p class="data-status" id="dataStatus">Sign in to load your tracker.</p>
+        </div>
+        <div class="auth-user" id="authUser">
+          <span id="authUserName"></span>
+          <button class="btn" id="logoutBtn" onclick="if(window.openAuthPanel)openAuthPanel();else document.body.classList.add('show-auth')">Sign in</button>
+        </div>
+      </div>
+      <div id="topics"></div>
+      <section class="prelogin-info" id="preloginInfo" aria-label="Tracker information">
+        <div class="info-card">
+          <span>01</span>
+          <h3>Pattern first practice</h3>
+          <p>Open each DSA topic, then drill into subtopics like merge intervals, DP on strings, tries, graphs, and more.</p>
+        </div>
+        <div class="info-card">
+          <span>02</span>
+          <h3>Separate progress</h3>
+          <p>After login, your checked questions and revision progress stay separate from every other user.</p>
+        </div>
+        <div class="info-card">
+          <span>03</span>
+          <h3>Linked questions</h3>
+          <p>Add LeetCode, GeeksforGeeks, Codeforces, or any other related problem under the exact sheet question.</p>
+        </div>
+        <div class="info-card info-signin">
+          <span>🔑</span>
+          <h3>Sign in to get started</h3>
+          <p>Sign in with Google to save your progress and add linked questions.</p>
+          <button class="btn btn-primary signin-hero-btn" onclick="if(window.openAuthPanel)openAuthPanel();else document.body.classList.add('show-auth')">Sign in</button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="link-sidebar" aria-label="Linked questions summary">
+      <div class="sidebar-header">
+        <h2>Linked Questions</h2>
+        <p id="linkedTotal">0 links added</p>
+      </div>
+      <div class="platform-stats" id="platformStats"></div>
+      <div class="sidebar-list" id="linkedOverview"></div>
+    </aside>
+    </div>
+
+  <footer class="site-footer">
+    <div>
+      <strong>DSA Practice Tracker</strong>
+      <span>Built for weekly contest mapping, revision, and pattern-wise practice.</span>
+    </div>
+    <nav aria-label="Footer links">
+      <button class="footer-login" id="contactEmail" type="button" data-email="personusage123@gmail.com">Contact us</button>
+      <a href="#topics">Topics</a>
+      <button class="footer-login" id="footerLogin" type="button" onclick="if(window.openAuthPanel)openAuthPanel();else document.body.classList.add('show-auth')">Sign in</button>
+    </nav>
+  </footer>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h3>Attach a related question</h3>
+      <p class="modal-sub" id="modalContext"></p>
+      <label>Question title</label>
+      <input type="text" id="linkTitle" placeholder="e.g. Weekly Contest 405 - Q3" />
+      <label>Link (URL)</label>
+      <input type="text" id="linkUrl" placeholder="https://leetcode.com/problems/..." />
+      <label>Platform</label>
+      <select id="linkPlatform">
+        <option>LeetCode</option>
+        <option>Codeforces</option>
+        <option>GeeksforGeeks</option>
+        <option>CodeChef</option>
+        <option>Other</option>
+      </select>
+      <label>Pattern note</label>
+      <input type="text" id="linkNote" placeholder="e.g. Same merge intervals pattern" />
+      <div class="modal-actions">
+        <button class="btn" id="cancelLink">Cancel</button>
+        <button class="btn btn-primary" id="saveLink">Add link</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="app.js?v=contact-copy-13"></script>
+  <script>
+    // Show login panel on load if not already logged in (independent of Firebase)
+    setTimeout(function(){
+      var body = document.body;
+      if (!body.classList.contains('logged-in') && !body.classList.contains('show-auth')) {
+        body.classList.add('show-auth');
+      }
+    }, 500);
+  </script>
+</body>
+</html>
