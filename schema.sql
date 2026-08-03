@@ -63,3 +63,36 @@ CREATE INDEX idx_problems_subtopic ON problems(subtopic_id);
 CREATE INDEX idx_progress_user ON user_progress(user_id);
 CREATE INDEX idx_linked_subtopic ON linked_questions(subtopic_id);
 CREATE INDEX idx_linked_problem ON linked_questions(problem_id);
+
+-- User-created playlists of question patterns
+CREATE TABLE playlists (
+    id            SERIAL PRIMARY KEY,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL,
+    color         TEXT DEFAULT '#3ddc97',
+    created_at    TIMESTAMPTZ DEFAULT now()
+);
+
+-- Color-coded pattern groups inside a user-created list.
+CREATE TABLE playlist_sections (
+    id            SERIAL PRIMARY KEY,
+    playlist_id   INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL,
+    color         TEXT DEFAULT '#22c1dc',
+    created_at    TIMESTAMPTZ DEFAULT now()
+);
+
+-- Questions inside a color-coded pattern group.
+CREATE TABLE playlist_items (
+    id            SERIAL PRIMARY KEY,
+    playlist_id   INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+    topic_id      INTEGER REFERENCES topics(id) ON DELETE CASCADE,
+    subtopic_id   INTEGER REFERENCES subtopics(id) ON DELETE CASCADE,
+    problem_id    INTEGER REFERENCES problems(id) ON DELETE CASCADE,
+    section_id    INTEGER REFERENCES playlist_sections(id) ON DELETE CASCADE,
+    order_index   INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_playlists_user ON playlists(user_id);
+CREATE INDEX idx_playlist_items_playlist ON playlist_items(playlist_id);
+CREATE INDEX idx_playlist_sections_playlist ON playlist_sections(playlist_id);

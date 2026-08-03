@@ -7,6 +7,13 @@
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <aside class="side-rail" aria-label="Primary navigation">
+    <a class="rail-brand" href="index.html" aria-label="DSA Tracker home">DSA</a>
+    <nav class="rail-nav">
+      <a class="rail-link active" href="index.html" aria-current="page"><span aria-hidden="true">⌂</span><small>Home</small></a>
+      <a class="rail-link" href="my-lists.html"><span aria-hidden="true">☷</span><small>My Lists</small></a>
+    </nav>
+  </aside>
   <div class="auth-panel" id="authPanel">
     <div class="auth-card">
       <button class="auth-close" id="closeAuth" type="button" aria-label="Close login">x</button>
@@ -65,6 +72,7 @@
       <div class="platform-stats" id="platformStats"></div>
       <div class="sidebar-list" id="linkedOverview"></div>
     </aside>
+
     </div>
 
   <footer class="site-footer">
@@ -104,9 +112,48 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="playlistModal" hidden>
+    <div class="modal modal-wide">
+      <h3>Create New Playlist</h3>
+      <p class="modal-sub">Give your playlist a name and choose a color to identify the pattern.</p>
+      <label>Playlist name</label>
+      <input type="text" id="playlistName" placeholder="e.g. Binary Trees" />
+      <label>Color</label>
+      <input type="color" id="playlistColor" value="#3ddc97" />
+      <div class="modal-actions">
+        <button class="btn" id="cancelPlaylist">Cancel</button>
+        <button class="btn btn-primary" id="savePlaylist">Create playlist</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="addToPlaylistModal" hidden>
+    <div class="modal modal-wide">
+      <h3>Add to Playlist</h3>
+      <p class="modal-sub" id="addToPlaylistContext"></p>
+      <label>Choose playlist</label>
+      <select id="addToPlaylistSelect"></select>
+      <div class="modal-actions">
+        <button class="btn" id="cancelAddToPlaylist">Cancel</button>
+        <button class="btn btn-primary" id="confirmAddToPlaylist">Add to playlist</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="playlistDetailModal" hidden>
+    <div class="modal modal-wide">
+      <h3 id="playlistDetailTitle">Playlist</h3>
+      <p class="modal-sub" id="playlistDetailSub"></p>
+      <div id="playlistDetailItems"></div>
+      <div class="modal-actions">
+        <button class="btn" id="closePlaylistDetail">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-  <script src="app.js?v=contact-copy-13"></script>
+  <script src="app.js?v=my-lists-page-1"></script>
   <script>
     // Show login panel on load if not already logged in (independent of Firebase)
     setTimeout(function(){

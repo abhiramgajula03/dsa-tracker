@@ -40,6 +40,43 @@ async function ensureUsersTable() {
   `);
 }
 
+// Automatically provision custom-list storage on a newly deployed database.
+let playlistTablesReady;
+function ensurePlaylistTables() {
+  if (!playlistTablesReady) {
+    playlistTablesReady = pool.query(`
+      CREATE TABLE IF NOT EXISTS playlists (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        color TEXT DEFAULT '#ff7a3d',
+        created_at TIMESTAMPTZ DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS playlist_items (
+        id SERIAL PRIMARY KEY,
+        playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+        topic_id INTEGER REFERENCES topics(id) ON DELETE CASCADE,
+        subtopic_id INTEGER REFERENCES subtopics(id) ON DELETE CASCADE,
+        problem_id INTEGER REFERENCES problems(id) ON DELETE CASCADE,
+        order_index INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS playlist_sections (
+        id SERIAL PRIMARY KEY,
+        playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        color TEXT DEFAULT '#22c1dc',
+        created_at TIMESTAMPTZ DEFAULT now()
+      );
+      ALTER TABLE playlist_items
+        ADD COLUMN IF NOT EXISTS section_id INTEGER REFERENCES playlist_sections(id) ON DELETE CASCADE;
+      CREATE INDEX IF NOT EXISTS idx_playlists_user ON playlists(user_id);
+      CREATE INDEX IF NOT EXISTS idx_playlist_items_playlist ON playlist_items(playlist_id);
+      CREATE INDEX IF NOT EXISTS idx_playlist_sections_playlist ON playlist_sections(playlist_id);
+    `);
+  }
+  return playlistTablesReady;
+}
+
 const serviceAccountPath = [
   path.join(__dirname, 'firebase-service-account.json'),
   path.join(__dirname, 'dsa-tracker-25343-firebase-adminsdk-fbsvc-038d2c4fc1.json'),
@@ -281,3 +318,162 @@ app.patch('/api/problems/:id/progress', requireAuth, async (req, res) => {
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`DSA Tracker API running on port ${PORT}`));
+
+// --- Playlist endpoints ---
+
+app.get('/api/playlists', requireAuth, async (req, res) => {
+  try {
+    await ensurePlaylistTables();
+    const result = await pool.query(
+      'SELECT * FROM playlists WHERE user_id = $1 ORDER BY created_at DESC',
+      [req.user.id]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load playlists' });
+  }
+});
+
+app.post('/api/playlists', requireAuth, async (req, res) => {
+  const { name, color } = req.body;
+  if (!name || !name.trim()) {
+    return res.status(400).json({ error: 'Playlist name is required' });
+  }
+  try {
+    await ensurePlaylistTables();
+    const result = await pool.query(
+      'INSERT INTO playlists (user_id, name, color) VALUES ($1, $2, $3) RETURNING *',
+      [req.user.id, name.trim(), color || '#3ddc97']
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to create playlist' });
+  }
+});
+
+app.patch('/api/playlists/:id', requireAuth, async (req, res) => {
+  const { id } = req.params;
+  const { name, color } = req.body;
+  try {
+    await ensurePlaylistTables();
+    const result = await pool.query(
+      'UPDATE playlists SET name = COALESCE($1, name), color = COALESCE($2, color) WHERE id = $3 AND user_id = $4 RETURNING *',
+      [name || null, color || null, id, req.user.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Playlist not found' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to update playlist' });
+  }
+});
+
+app.delete('/api/playlists/:id', requireAuth, async (req, res) => {
+  const { id } = req.params;
+  try {
+    await ensurePlaylistTables();
+    await pool.query('DELETE FROM playlists WHERE id = $1 AND user_id = $2', [id, req.user.id]);
+    res.status(204).end();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete playlist' });
+  }
+});
+
+app.post('/api/playlists/:id/sections', requireAuth, async (req, res) => {
+  const { name, color } = req.body;
+  if (!name || !name.trim()) return res.status(400).json({ error: 'Pattern name is required' });
+  try {
+    await ensurePlaylistTables();
+    const result = await pool.query(
+      `INSERT INTO playlist_sections (playlist_id, name, color)
+       SELECT id, $2, $3 FROM playlists WHERE id = $1 AND user_id = $4 RETURNING *`,
+      [req.params.id, name.trim(), color || '#22c1dc', req.user.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'List not found' });
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to create pattern' });
+  }
+});
+
+app.delete('/api/playlists/sections/:id', requireAuth, async (req, res) => {
+  try {
+    await ensurePlaylistTables();
+    await pool.query(
+      `DELETE FROM playlist_sections AS section USING playlists
+       WHERE section.id = $1 AND section.playlist_id = playlists.id AND playlists.user_id = $2`,
+      [req.params.id, req.user.id]
+    );
+    res.status(204).end();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete pattern' });
+  }
+});
+
+app.post('/api/playlists/:id/items', requireAuth, async (req, res) => {
+  const { id } = req.params;
+  const { topic_id, subtopic_id, problem_id, section_id, order_index } = req.body;
+  if (!section_id) return res.status(400).json({ error: 'Choose a pattern before adding questions' });
+  try {
+    await ensurePlaylistTables();
+    const result = await pool.query(
+      `INSERT INTO playlist_items (playlist_id, topic_id, subtopic_id, problem_id, section_id, order_index)
+       SELECT playlists.id, $2, $3, $4, sections.id, $5
+       FROM playlists JOIN playlist_sections AS sections ON sections.playlist_id = playlists.id
+       WHERE playlists.id = $1 AND playlists.user_id = $6 AND sections.id = $7 RETURNING *`,
+      [id, topic_id || null, subtopic_id || null, problem_id || null, order_index || 0, req.user.id, section_id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Playlist not found' });
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to add playlist item' });
+  }
+});
+
+app.delete('/api/playlists/items/:id', requireAuth, async (req, res) => {
+  const { id } = req.params;
+  try {
+    await ensurePlaylistTables();
+    await pool.query(
+      'DELETE FROM playlist_items AS item USING playlists WHERE item.id = $1 AND item.playlist_id = playlists.id AND playlists.user_id = $2',
+      [id, req.user.id]
+    );
+    res.status(204).end();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to remove playlist item' });
+  }
+});
+
+app.get('/api/playlists/with-items', requireAuth, async (req, res) => {
+  try {
+    await ensurePlaylistTables();
+    const playlists = await pool.query(
+      'SELECT * FROM playlists WHERE user_id = $1 ORDER BY created_at DESC',
+      [req.user.id]
+    );
+    const items = await pool.query(
+      'SELECT * FROM playlist_items WHERE playlist_id = ANY($1::int[]) ORDER BY playlist_id, order_index',
+      [playlists.rows.map(p => p.id)]
+    );
+    const sections = await pool.query(
+      'SELECT * FROM playlist_sections WHERE playlist_id = ANY($1::int[]) ORDER BY created_at ASC',
+      [playlists.rows.map(p => p.id)]
+    );
+    const result = playlists.rows.map(playlist => ({
+      ...playlist,
+      sections: sections.rows.filter(section => section.playlist_id === playlist.id),
+      items: items.rows.filter(i => i.playlist_id === playlist.id)
+    }));
+    res.json(result);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load playlists' });
+  }
+});

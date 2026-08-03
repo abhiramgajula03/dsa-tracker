@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Lists · DSA Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="lists-page">
+  <aside class="side-rail" aria-label="Primary navigation">
+    <a class="rail-brand" href="index.html" aria-label="DSA Tracker home">DSA</a>
+    <nav class="rail-nav">
+      <a class="rail-link" href="index.html"><span aria-hidden="true">⌂</span><small>Home</small></a>
+      <a class="rail-link active" href="my-lists.html" aria-current="page"><span aria-hidden="true">☷</span><small>My Lists</small></a>
+    </nav>
+  </aside>
+
+  <main class="lists-layout">
+    <header class="lists-header">
+      <div>
+        <p class="eyebrow">YOUR PRACTICE LIBRARY</p>
+        <h1>My Lists</h1>
+        <p>Create a revision list for a pattern, then pick topics, patterns, or individual questions from your DSA sheet.</p>
+      </div>
+      <div class="lists-user"><span id="userName">Checking sign-in…</span><button class="btn" id="signOutBtn">Sign out</button></div>
+    </header>
+
+    <div class="lists-workspace">
+      <aside class="lists-nav-panel" aria-label="Your lists">
+        <div class="lists-panel-title"><div><strong>Your lists</strong><span id="listCount">0 lists</span></div><button class="btn btn-primary" id="newListBtn">+ New list</button></div>
+        <div id="playlistNav" class="playlist-nav"></div>
+      </aside>
+
+      <section class="list-detail-panel" aria-live="polite">
+        <div id="emptyListState" class="list-empty-state">
+          <span class="list-empty-icon">☷</span>
+          <h2>Build your first revision list</h2>
+          <p>Group similar questions such as Binary Trees, Sliding Window, or Dynamic Programming.</p>
+          <button class="btn btn-primary" id="emptyNewListBtn">Create a list</button>
+        </div>
+        <div id="listDetail" hidden>
+          <div class="list-detail-header">
+            <div><span class="list-color-mark" id="activeListMark"></span><p class="eyebrow">ACTIVE LIST</p><h2 id="activeListTitle"></h2><p id="activeListMeta"></p></div>
+            <div class="list-detail-actions"><button class="btn btn-primary" id="newPatternBtn">+ Add pattern</button><button class="btn" id="deleteListBtn">Delete list</button></div>
+          </div>
+          <div id="playlistItems" class="playlist-items-grid"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-overlay" id="loginModal">
+    <div class="modal"><h3>Sign in to use My Lists</h3><p class="modal-sub">Your lists are saved privately to your account.</p><button class="auth-btn auth-google" id="googleLogin">Continue with Google</button><p class="auth-error" id="authError"></p></div>
+  </div>
+
+  <div class="modal-overlay" id="createListModal">
+    <div class="modal"><h3>Create a new list</h3><p class="modal-sub">Use one list for a question pattern you want to revise together.</p><label for="listName">List name</label><input id="listName" type="text" maxlength="80" placeholder="e.g. Binary Trees" /><label for="listColor">List color</label><input id="listColor" type="color" value="#ff7a3d" /><div class="modal-actions"><button class="btn" data-close="createListModal">Cancel</button><button class="btn btn-primary" id="saveListBtn">Create list</button></div></div>
+  </div>
+
+  <div class="modal-overlay" id="sourceModal">
+    <div class="modal modal-source"><div class="source-modal-heading"><div><h3>Add from your DSA sheet</h3><p class="modal-sub">Select a whole topic, a pattern, or a single problem.</p></div><button class="auth-close" data-close="sourceModal" aria-label="Close">×</button></div><div id="sourceTree" class="source-tree"></div></div>
+  </div>
+
+  <div class="modal-overlay" id="patternModal">
+    <div class="modal"><h3>Add a pattern subtask</h3><p class="modal-sub">Give this group a pattern name and a color. You will then add related DSA questions to it.</p><label for="patternName">Pattern name</label><input id="patternName" type="text" maxlength="80" placeholder="e.g. Two pointer technique" /><label for="patternColor">Pattern color</label><input id="patternColor" type="color" value="#22c1dc" /><div class="modal-actions"><button class="btn" data-close="patternModal">Cancel</button><button class="btn btn-primary" id="savePatternBtn">Create pattern</button></div></div>
+  </div>
+
+  <div class="modal-overlay" id="linkedQuestionModal">
+    <div class="modal modal-wide"><h3>Attach a related question</h3><p class="modal-sub" id="linkedQuestionContext"></p><label for="linkedTitle">Question title</label><input id="linkedTitle" type="text" placeholder="e.g. Weekly Contest 405 - Q3" /><label for="linkedUrl">Link (URL)</label><input id="linkedUrl" type="url" placeholder="https://leetcode.com/problems/..." /><label for="linkedPlatform">Platform</label><select id="linkedPlatform"><option>LeetCode</option><option>Codeforces</option><option>GeeksforGeeks</option><option>CodeChef</option><option>Other</option></select><label for="linkedNote">Pattern note</label><input id="linkedNote" type="text" placeholder="e.g. Same traversal pattern" /><div class="modal-actions"><button class="btn" data-close="linkedQuestionModal">Cancel</button><button class="btn btn-primary" id="saveLinkedQuestionBtn">Add link</button></div></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="my-lists.js"></script>
+</body>
+</html>

@@ -4539,6 +4539,12 @@ function render() {
   }
   treeData.forEach(topic => container.appendChild(renderTopic(topic)));
   renderLinkSidebar();
+  if (currentUser && document.getElementById('myListsOverview')) {
+    loadPlaylists();
+  } else if (document.getElementById('myListsOverview')) {
+    playlistsData = [];
+    renderMyListsSidebar();
+  }
 }
 
 function renderTopic(topic) {
@@ -4560,6 +4566,20 @@ function renderTopic(topic) {
   });
   const subContainer = el.querySelector('.subtopics');
   (topic.subtopics || []).forEach(sub => subContainer.appendChild(renderSubtopic(sub)));
+
+  if (currentUser && document.getElementById('myListsOverview')) {
+    const playlistBtn = document.createElement('button');
+    playlistBtn.className = 'add-link-btn';
+    playlistBtn.textContent = '+ Add this topic to playlist';
+    playlistBtn.style.marginTop = '4px';
+    playlistBtn.style.marginLeft = '40px';
+    playlistBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openAddToPlaylistModal(topic.id, null, null);
+    });
+    el.querySelector('.subtopics').appendChild(playlistBtn);
+  }
+
   return el;
 }
 
@@ -4569,10 +4589,12 @@ function renderSubtopic(sub) {
   if (openSubtopicIds.has(String(sub.id))) el.classList.add('open');
   const linkCount = countSubtopicLinks(sub);
   const problemCount = (sub.problems || []).length;
+  const subtopicColor = getPlaylistColor(null, sub.id);
   el.innerHTML = `
     <div class="subtopic-row">
       <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
       <div class="subtopic-name">${escapeHtml(sub.name)}</div>
+      ${subtopicColor ? `<span class="pattern-color-dot" style="background:${subtopicColor}"></span>` : ''}
       <div class="progress-track subtopic-progress"><div class="progress-fill" style="width:${pct(sub.solved, sub.total)}%"></div></div>
       <div class="progress-count">${sub.solved} / ${sub.total}</div>
     </div>
@@ -4590,6 +4612,19 @@ function renderSubtopic(sub) {
   problems.forEach(problem => problemTable.appendChild(renderProblemRow(problem, sub)));
   if (!problemCount) problemTable.remove();
 
+  if (currentUser && document.getElementById('myListsOverview')) {
+    const playlistBtn = document.createElement('button');
+    playlistBtn.className = 'add-link-btn';
+    playlistBtn.textContent = '+ Add this pattern to playlist';
+    playlistBtn.style.marginTop = '6px';
+    playlistBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openAddToPlaylistModal(null, sub.id, null);
+    });
+    const subtopicBody = el.querySelector('.subtopic-body');
+    if (subtopicBody) subtopicBody.appendChild(playlistBtn);
+  }
+
   return el;
 }
 
@@ -4599,6 +4634,8 @@ function renderProblemRow(problem, sub) {
   if (openProblemLinkIds.has(String(problem.id))) el.classList.add('links-open');
   const linkedQuestions = problem.linkedQuestions || [];
   const hasLinks = linkedQuestions.length > 0;
+  const playlistColor = getPlaylistColor(problem.id, null);
+  const hasPlaylistColor = !!playlistColor;
   el.innerHTML = `
     <div class="problem-row">
       <label class="problem-status">
@@ -4609,6 +4646,7 @@ function renderProblemRow(problem, sub) {
       </button>
       <div class="problem-title">${escapeHtml(problem.title)}</div>
       ${hasLinks ? `<span class="row-link-count">${linkedQuestions.length} weekly</span>` : ''}
+      ${hasPlaylistColor ? `<span class="pattern-color-dot" style="background:${playlistColor}"></span>` : ''}
       <a class="problem-practice" href="${escapeAttr(problem.practice_url || '#')}" target="_blank" rel="noopener">Solve</a>
       <span class="difficulty difficulty-${escapeAttr(problem.difficulty || 'Other').toLowerCase()}">${escapeHtml(problem.difficulty || 'Other')}</span>
     </div>
@@ -4641,6 +4679,22 @@ function renderProblemRow(problem, sub) {
     openModal(sub, problem);
   });
   thread.appendChild(addBtn);
+
+  if (currentUser && document.getElementById('myListsOverview')) {
+    const playlistBtn = document.createElement('button');
+    playlistBtn.className = 'add-link-btn';
+    playlistBtn.textContent = '+ Add to playlist';
+    playlistBtn.style.marginLeft = '8px';
+    playlistBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openAddToPlaylistModal(null, sub.id, problem.id);
+    });
+    thread.appendChild(playlistBtn);
+  }
+
+  if (hasPlaylistColor) {
+    el.style.borderLeft = `3px solid ${playlistColor}`;
+  }
 
   return el;
 }
@@ -5114,6 +5168,253 @@ function showAuthError(message) {
 function clearAuthError() {
   const errorEl = document.getElementById('authError');
   if (errorEl) errorEl.textContent = '';
+}
+
+// --- Playlists ---
+
+let playlistsData = [];
+let activePlaylistItemId = null;
+
+async function loadPlaylists() {
+  if (!currentUser) {
+    playlistsData = [];
+    renderMyListsSidebar();
+    return;
+  }
+  try {
+    const res = await apiFetch('/api/playlists/with-items');
+    if (!res.ok) throw new Error('Failed to load playlists');
+    const data = await res.json();
+    playlistsData = data;
+  } catch (e) {
+    console.error('Could not load playlists.', e);
+    playlistsData = [];
+  }
+  renderMyListsSidebar();
+}
+
+function renderMyListsSidebar() {
+  const container = document.getElementById('myListsOverview');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!playlistsData.length) {
+    container.innerHTML = '<div class="sidebar-empty">No playlists yet. Create one to organize your practice.</div>';
+    return;
+  }
+  playlistsData.forEach(playlist => {
+    const item = document.createElement('div');
+    item.className = 'mylists-item';
+    item.style.borderLeftColor = playlist.color || '#3ddc97';
+    item.innerHTML = `
+      <div class="mylists-item-header">
+        <span class="mylists-item-name" style="color:${playlist.color || '#3ddc97'}">${escapeHtml(playlist.name)}</span>
+        <span class="mylists-item-count">${playlist.items ? playlist.items.length : 0}</span>
+      </div>
+      <div class="mylists-item-actions">
+        <button class="btn btn-sm mylists-view-btn" data-id="${playlist.id}">View</button>
+        <button class="btn btn-sm mylists-delete-btn" data-id="${playlist.id}" data-name="${escapeAttr(playlist.name)}">Delete</button>
+      </div>
+    `;
+    item.querySelector('.mylists-view-btn').addEventListener('click', () => openPlaylistDetail(playlist.id));
+    item.querySelector('.mylists-delete-btn').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const btn = e.target;
+      if (!confirm(`Delete playlist "${btn.dataset.name}"?`)) return;
+      await deletePlaylist(btn.dataset.id);
+    });
+    container.appendChild(item);
+  });
+}
+
+function openPlaylistDetail(playlistId) {
+  const playlist = playlistsData.find(p => p.id === playlistId);
+  if (!playlist) return;
+  const titleEl = document.getElementById('playlistDetailTitle');
+  const subEl = document.getElementById('playlistDetailSub');
+  const itemsEl = document.getElementById('playlistDetailItems');
+  if (titleEl) titleEl.textContent = playlist.name;
+  if (subEl) subEl.textContent = `${playlist.items ? playlist.items.length : 0} items`;
+  if (!itemsEl) return;
+  itemsEl.innerHTML = '';
+  if (!playlist.items || !playlist.items.length) {
+    itemsEl.innerHTML = '<div class="sidebar-empty">No items in this playlist yet.</div>';
+  } else {
+    playlist.items.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'playlist-detail-item';
+      row.style.borderLeftColor = playlist.color || '#3ddc97';
+      const topicName = item.topic_name || '';
+      const subtopicName = item.subtopic_name || '';
+      const problemTitle = item.problem_title || '';
+      row.innerHTML = `
+        <div class="playlist-detail-item-info">
+          <span class="playlist-detail-topic">${escapeHtml(topicName)}</span>
+          ${subtopicName ? `<span class="playlist-detail-subtopic">${escapeHtml(subtopicName)}</span>` : ''}
+          ${problemTitle ? `<span class="playlist-detail-problem">${escapeHtml(problemTitle)}</span>` : ''}
+        </div>
+        <button class="btn btn-sm playlist-remove-item" data-id="${item.id}">Remove</button>
+      `;
+      row.querySelector('.playlist-remove-item').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await removePlaylistItem(item.id, playlistId);
+      });
+      itemsEl.appendChild(row);
+    });
+  }
+  document.getElementById('playlistDetailModal').classList.add('open');
+}
+
+const closePlaylistDetailBtn = document.getElementById('closePlaylistDetail');
+if (closePlaylistDetailBtn) closePlaylistDetailBtn.addEventListener('click', () => {
+  document.getElementById('playlistDetailModal').classList.remove('open');
+});
+
+async function createPlaylist() {
+  const name = document.getElementById('playlistName').value.trim();
+  const color = document.getElementById('playlistColor').value;
+  if (!name) return;
+  try {
+    const res = await apiFetch('/api/playlists', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, color }),
+    });
+    if (!res.ok) throw new Error('Failed to create playlist');
+    document.getElementById('playlistName').value = '';
+    document.getElementById('playlistModal').classList.remove('open');
+    await loadPlaylists();
+  } catch (e) {
+    console.error('Failed to create playlist', e);
+  }
+}
+
+async function deletePlaylist(id) {
+  try {
+    const res = await apiFetch(`/api/playlists/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete playlist');
+    await loadPlaylists();
+  } catch (e) {
+    console.error('Failed to delete playlist', e);
+  }
+}
+
+async function addToPlaylist(playlistId, topicId, subtopicId, problemId) {
+  try {
+    const res = await apiFetch(`/api/playlists/${playlistId}/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic_id: topicId || null, subtopic_id: subtopicId || null, problem_id: problemId || null, order_index: 0 }),
+    });
+    if (!res.ok) throw new Error('Failed to add item');
+    document.getElementById('addToPlaylistModal').classList.remove('open');
+    await loadPlaylists();
+  } catch (e) {
+    console.error('Failed to add to playlist', e);
+  }
+}
+
+async function removePlaylistItem(itemId, playlistId) {
+  try {
+    const res = await apiFetch(`/api/playlists/items/${itemId}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to remove item');
+    await loadPlaylists();
+    const detailModal = document.getElementById('playlistDetailModal');
+    if (detailModal && detailModal.classList.contains('open')) {
+      openPlaylistDetail(playlistId);
+    }
+  } catch (e) {
+    console.error('Failed to remove playlist item', e);
+  }
+}
+
+function openAddToPlaylistModal(topicId, subtopicId, problemId) {
+  const select = document.getElementById('addToPlaylistSelect');
+  const contextEl = document.getElementById('addToPlaylistContext');
+  if (!select || !contextEl) return;
+  select.innerHTML = '';
+  if (!playlistsData.length) {
+    select.innerHTML = '<option>No playlists yet</option>';
+    contextEl.textContent = 'Create a playlist first to add items.';
+  } else {
+    playlistsData.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      select.appendChild(opt);
+    });
+    const topicName = topicId ? (findTopic(topicId)?.name || '') : '';
+    const subtopicName = subtopicId ? (findSubtopicInTree(subtopicId)?.name || '') : '';
+    const problemName = problemId ? (findProblemInTree(problemId)?.title || '') : '';
+    contextEl.textContent = [topicName, subtopicName, problemName].filter(Boolean).join(' > ');
+  }
+  activePlaylistItemId = { topic_id: topicId || null, subtopic_id: subtopicId || null, problem_id: problemId || null };
+  document.getElementById('addToPlaylistModal').classList.add('open');
+}
+
+const createPlaylistBtn = document.getElementById('createPlaylistBtn');
+if (createPlaylistBtn) createPlaylistBtn.addEventListener('click', () => {
+  document.getElementById('playlistName').value = '';
+  document.getElementById('playlistColor').value = '#3ddc97';
+  document.getElementById('playlistModal').classList.add('open');
+});
+
+const cancelPlaylistBtn = document.getElementById('cancelPlaylist');
+if (cancelPlaylistBtn) cancelPlaylistBtn.addEventListener('click', () => {
+  document.getElementById('playlistModal').classList.remove('open');
+});
+
+const savePlaylistBtn = document.getElementById('savePlaylist');
+if (savePlaylistBtn) savePlaylistBtn.addEventListener('click', createPlaylist);
+
+const cancelAddToPlaylistBtn = document.getElementById('cancelAddToPlaylist');
+if (cancelAddToPlaylistBtn) cancelAddToPlaylistBtn.addEventListener('click', () => {
+  document.getElementById('addToPlaylistModal').classList.remove('open');
+});
+
+const confirmAddToPlaylistBtn = document.getElementById('confirmAddToPlaylist');
+if (confirmAddToPlaylistBtn) confirmAddToPlaylistBtn.addEventListener('click', () => {
+  const select = document.getElementById('addToPlaylistSelect');
+  const playlistId = select ? select.value : null;
+  if (!playlistId || !activePlaylistItemId) return;
+  addToPlaylist(parseInt(playlistId), activePlaylistItemId.topic_id, activePlaylistItemId.subtopic_id, activePlaylistItemId.problem_id);
+});
+
+function findTopic(id) {
+  for (const topic of treeData) {
+    if (topic.id === id) return topic;
+  }
+  return null;
+}
+
+function findSubtopicInTree(id) {
+  for (const topic of treeData) {
+    for (const sub of topic.subtopics || []) {
+      if (sub.id === id) return sub;
+    }
+  }
+  return null;
+}
+
+function findProblemInTree(id) {
+  for (const topic of treeData) {
+    for (const sub of topic.subtopics || []) {
+      for (const problem of sub.problems || []) {
+        if (problem.id === id) return problem;
+      }
+    }
+  }
+  return null;
+}
+
+function getPlaylistColor(problemId, subtopicId) {
+  for (const playlist of playlistsData) {
+    const color = playlist.color || '#3ddc97';
+    for (const item of playlist.items || []) {
+      if (problemId && item.problem_id === problemId) return color;
+      if (subtopicId && item.subtopic_id === subtopicId && !item.problem_id) return color;
+    }
+  }
+  return null;
 }
 
 setupAuthUi();
