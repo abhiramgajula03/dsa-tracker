@@ -69,6 +69,11 @@ function ensurePlaylistTables() {
       );
       ALTER TABLE playlist_items
         ADD COLUMN IF NOT EXISTS section_id INTEGER REFERENCES playlist_sections(id) ON DELETE CASCADE;
+      ALTER TABLE playlist_items
+        ADD COLUMN IF NOT EXISTS approach_note TEXT,
+        ADD COLUMN IF NOT EXISTS personal_difficulty TEXT,
+        ADD COLUMN IF NOT EXISTS first_revision_date DATE,
+        ADD COLUMN IF NOT EXISTS next_revision_date DATE;
       CREATE INDEX IF NOT EXISTS idx_playlists_user ON playlists(user_id);
       CREATE INDEX IF NOT EXISTS idx_playlist_items_playlist ON playlist_items(playlist_id);
       CREATE INDEX IF NOT EXISTS idx_playlist_sections_playlist ON playlist_sections(playlist_id);
@@ -433,6 +438,26 @@ app.post('/api/playlists/:id/items', requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to add playlist item' });
+  }
+});
+
+app.patch('/api/playlists/items/:id/study-details', requireAuth, async (req, res) => {
+  const { approach_note, personal_difficulty, first_revision_date, next_revision_date } = req.body;
+  try {
+    await ensurePlaylistTables();
+    const result = await pool.query(
+      `UPDATE playlist_items AS item
+       SET approach_note = $1, personal_difficulty = $2, first_revision_date = $3, next_revision_date = $4
+       FROM playlists
+       WHERE item.id = $5 AND item.playlist_id = playlists.id AND playlists.user_id = $6
+       RETURNING item.*`,
+      [approach_note?.trim() || null, personal_difficulty?.trim() || null, first_revision_date || null, next_revision_date || null, req.params.id, req.user.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Saved question not found' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to save study details' });
   }
 });
 

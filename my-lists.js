@@ -2,7 +2,7 @@ const API_BASE = '/api';
 const firebaseConfig = { apiKey: 'AIzaSyB1vd4nvMw02xyUjfWptV0tD8JHk8jc7gQ', authDomain: 'dsa-tracker-25343.firebaseapp.com', projectId: 'dsa-tracker-25343', storageBucket: 'dsa-tracker-25343.firebasestorage.app', messagingSenderId: '128414727829', appId: '1:128414727829:web:33fcd7cf17dbb0c418259c' };
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
-let currentUser = null, treeData = [], playlists = [], activePlaylistId = null, activeSectionId = null, activeLinkedProblem = null;
+let currentUser = null, treeData = [], playlists = [], activePlaylistId = null, activeSectionId = null, activeLinkedProblem = null, activeStudyItem = null;
 
 const $ = id => document.getElementById(id);
 const escapeHtml = value => String(value || '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -73,6 +73,7 @@ function render() {
           <span class="difficulty difficulty-${escapeHtml((problem.difficulty || 'Other').toLowerCase())}">${escapeHtml(problem.difficulty || 'Other')}</span>
         </div>
         <div class="problem-linked-thread"></div>
+        <div class="study-details-summary"></div>
         <button class="btn btn-sm list-remove-question">Remove from list</button>
       `;
       const thread = block.querySelector('.problem-linked-thread');
@@ -83,6 +84,7 @@ function render() {
         thread.appendChild(linkRow);
       });
       const addLinkButton = document.createElement('button'); addLinkButton.className = 'add-link-btn'; addLinkButton.textContent = '+ Add related question'; addLinkButton.onclick = () => openLinkedQuestionModal(problem); thread.appendChild(addLinkButton);
+      renderStudyDetails(block.querySelector('.study-details-summary'), item, problem.title);
       block.querySelector('.problem-link-toggle').onclick = () => block.classList.toggle('links-open');
       block.querySelector('input').onchange = event => updateProblemProgress(problem.id, event.target.checked);
       block.querySelector('.list-remove-question').onclick = () => removeItem(item.id);
@@ -130,6 +132,38 @@ async function updateProblemProgress(problemId, completed) {
   });
   if (!response.ok) { alert('Could not save question progress.'); return; }
   await loadData();
+}
+
+function formatRevisionDate(value) {
+  if (!value) return 'Not scheduled';
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+}
+
+function renderStudyDetails(container, item, problemTitle) {
+  const hasDetails = item.approach_note || item.personal_difficulty || item.first_revision_date || item.next_revision_date;
+  container.innerHTML = `<div class="study-details-header"><span>Study details</span><button class="btn btn-sm">${hasDetails ? 'Edit details' : '+ Add approach & revisions'}</button></div>${hasDetails ? `<div class="study-details-content">${item.approach_note ? `<p><strong>Approach:</strong> ${escapeHtml(item.approach_note)}</p>` : ''}<div class="study-detail-tags">${item.personal_difficulty ? `<span>My difficulty: ${escapeHtml(item.personal_difficulty)}</span>` : ''}<span>First revision: ${formatRevisionDate(item.first_revision_date)}</span><span>Next revision: ${formatRevisionDate(item.next_revision_date)}</span></div></div>` : ''}`;
+  container.querySelector('button').onclick = () => openStudyDetailsModal(item, problemTitle);
+}
+
+function openStudyDetailsModal(item, problemTitle) {
+  activeStudyItem = item;
+  $('studyQuestionTitle').textContent = problemTitle;
+  $('approachNote').value = item.approach_note || '';
+  $('personalDifficulty').value = item.personal_difficulty || '';
+  $('firstRevisionDate').value = item.first_revision_date ? String(item.first_revision_date).slice(0, 10) : '';
+  $('nextRevisionDate').value = item.next_revision_date ? String(item.next_revision_date).slice(0, 10) : '';
+  openModal('studyDetailsModal');
+}
+
+async function saveStudyDetails() {
+  if (!activeStudyItem) return;
+  const response = await apiFetch(`${API_BASE}/playlists/items/${activeStudyItem.id}/study-details`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approach_note: $('approachNote').value, personal_difficulty: $('personalDifficulty').value, first_revision_date: $('firstRevisionDate').value, next_revision_date: $('nextRevisionDate').value })
+  });
+  if (!response.ok) { const data = await response.json().catch(() => ({})); return alert(data.error || 'Could not save study details.'); }
+  closeModal('studyDetailsModal'); await loadData();
 }
 
 async function createList() {
@@ -200,5 +234,6 @@ function startLogin() {
 $('newListBtn').onclick = () => openModal('createListModal'); $('emptyNewListBtn').onclick = () => openModal('createListModal'); $('saveListBtn').onclick = createList;
 $('newPatternBtn').onclick = () => openModal('patternModal'); $('savePatternBtn').onclick = createPattern; $('deleteListBtn').onclick = deleteActiveList; $('googleLogin').onclick = startLogin;
 $('saveLinkedQuestionBtn').onclick = saveLinkedQuestion;
+$('saveStudyDetailsBtn').onclick = saveStudyDetails;
 $('signOutBtn').onclick = () => auth.signOut(); document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => closeModal(button.dataset.close));
 auth.onAuthStateChanged(async user => { currentUser = user; $('userName').textContent = user ? (user.displayName || user.email || 'Signed in') : 'Not signed in'; $('signOutBtn').hidden = !user; if (!user) { openModal('loginModal'); return; } closeModal('loginModal'); try { await loadData(); } catch (error) { $('playlistNav').innerHTML = `<p class="sidebar-empty">${escapeHtml(error.message)}</p>`; } });

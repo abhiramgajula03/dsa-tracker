@@ -21,6 +21,7 @@ A full-stack DSA preparation dashboard for tracking progress, saving related que
 
 - Add future questions to any existing pattern through **Add questions**.
 - The question cards in My Lists use the same completion, difficulty, solve-link, and linked-question interface as the main tracker.
+- Per-saved-question study notes: approach/method, personal difficulty, first revision date, and next revision date.
 - All progress, linked questions, lists, and pattern subtasks are private to the signed-in user.
 
 ## Tech stack
@@ -85,6 +86,7 @@ All `/api` endpoints except `/api/health` require a valid Firebase ID token.
 | `POST` | `/api/playlists` | Create a top-level list |
 | `POST` | `/api/playlists/:id/sections` | Create a color-coded pattern subtask |
 | `POST` | `/api/playlists/:id/items` | Add a DSA question to a pattern subtask |
+| `PATCH` | `/api/playlists/items/:id/study-details` | Save approach and revision details for one saved question |
 | `DELETE` | `/api/playlists/sections/:id` | Delete a pattern and its questions |
 
 ## Local development

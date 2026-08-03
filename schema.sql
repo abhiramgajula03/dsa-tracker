@@ -90,6 +90,10 @@ CREATE TABLE playlist_items (
     subtopic_id   INTEGER REFERENCES subtopics(id) ON DELETE CASCADE,
     problem_id    INTEGER REFERENCES problems(id) ON DELETE CASCADE,
     section_id    INTEGER REFERENCES playlist_sections(id) ON DELETE CASCADE,
+    approach_note TEXT,
+    personal_difficulty TEXT,
+    first_revision_date DATE,
+    next_revision_date DATE,
     order_index   INTEGER NOT NULL DEFAULT 0
 );
 

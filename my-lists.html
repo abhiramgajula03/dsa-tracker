@@ -69,6 +69,10 @@
     <div class="modal modal-wide"><h3>Attach a related question</h3><p class="modal-sub" id="linkedQuestionContext"></p><label for="linkedTitle">Question title</label><input id="linkedTitle" type="text" placeholder="e.g. Weekly Contest 405 - Q3" /><label for="linkedUrl">Link (URL)</label><input id="linkedUrl" type="url" placeholder="https://leetcode.com/problems/..." /><label for="linkedPlatform">Platform</label><select id="linkedPlatform"><option>LeetCode</option><option>Codeforces</option><option>GeeksforGeeks</option><option>CodeChef</option><option>Other</option></select><label for="linkedNote">Pattern note</label><input id="linkedNote" type="text" placeholder="e.g. Same traversal pattern" /><div class="modal-actions"><button class="btn" data-close="linkedQuestionModal">Cancel</button><button class="btn btn-primary" id="saveLinkedQuestionBtn">Add link</button></div></div>
   </div>
 
+  <div class="modal-overlay" id="studyDetailsModal">
+    <div class="modal modal-wide"><h3>Question study details</h3><p class="modal-sub" id="studyQuestionTitle"></p><label for="approachNote">Approach / method</label><textarea id="approachNote" rows="5" maxlength="3000" placeholder="Write how you approached this problem, key idea, algorithm, or mistakes to remember."></textarea><label for="personalDifficulty">Your difficulty level</label><input id="personalDifficulty" type="text" maxlength="80" placeholder="e.g. Little bit hard" /><div class="revision-date-grid"><div><label for="firstRevisionDate">First revision</label><input id="firstRevisionDate" type="date" /></div><div><label for="nextRevisionDate">Next revision</label><input id="nextRevisionDate" type="date" /></div></div><div class="modal-actions"><button class="btn" data-close="studyDetailsModal">Cancel</button><button class="btn btn-primary" id="saveStudyDetailsBtn">Save details</button></div></div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <script src="my-lists.js"></script>
